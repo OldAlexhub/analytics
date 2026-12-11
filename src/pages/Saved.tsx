@@ -7,6 +7,7 @@ import type { SavedView } from '../lib/saved'
 import { toast } from '../lib/stores'
 import { Icon } from '../components/Icon'
 import { Dialog, Empty } from '../components/ui'
+import { SourceLayers } from '../components/SourceLayers'
 
 export default function SavedPage() {
   const views = useSavedViews()
@@ -31,6 +32,7 @@ export default function SavedPage() {
     <div className="grid-cards">{shown.map((v) => <article className="card saved-card" key={v.id}>
       <div className="row"><div className="icon-tile"><Icon name="chart" size={22} /></div><span className="badge">{v.chart === 'kpi' ? 'Number' : v.chart === 'area' ? 'Trend' : v.chart}</span></div>
       <Link to={exploreLink(v.spec, v.chart)} className="saved-title">{v.title}</Link>
+      <SourceLayers spec={v.spec} />
       <p className="small muted">{v.spec.filters?.length || 0} filters · Saved {new Date(v.savedAt).toLocaleDateString()}</p>
       <div className="row-wrap"><Link className="btn btn-sm" to={exploreLink(v.spec, v.chart)}>Open view <Icon name="arrowRight" size={14} /></Link>
         <button className="btn btn-ghost btn-sm" onClick={() => { setEditing(v); setName(v.title) }}>Rename</button>

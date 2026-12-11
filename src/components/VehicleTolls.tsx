@@ -5,6 +5,7 @@ import type { NetworkCoverage, TollWindow } from '../lib/tolls'
 import { clockText, rangeText, shortDay, startWindow, summarize, today, tollsCsv } from '../lib/tolls'
 import { toast } from '../lib/stores'
 import { Icon } from './Icon'
+import { LayerBadge } from './ui'
 
 const money = (n: number) => formatNumber(n, 'currency')
 const SHOW = 100
@@ -101,7 +102,7 @@ export function VehicleTolls({ vehicle, coverage, asked }: { vehicle: TollVehicl
           <div style={{ overflowX: 'auto', border: '1px solid var(--line)', borderRadius: 'var(--r)' }}>
             <table className="list">
               <thead>
-                <tr><th>Date</th><th>Time</th><th>Plaza</th><th>Agency</th><th className="r">Toll</th><th>Transaction</th><th>Source</th><th>Imported</th></tr>
+                <tr><th>Date</th><th>Time</th><th>Plaza</th><th>Agency</th><th className="r">Toll</th><th>Transaction</th><th>Source</th><th>Data layer</th><th>Imported</th></tr>
               </thead>
               <tbody>
                 {(all ? s.rows : s.rows.slice(0, SHOW)).map((r, i) => (
@@ -113,6 +114,7 @@ export function VehicleTolls({ vehicle, coverage, asked }: { vehicle: TollVehicl
                     <td className="r nowrap" style={{ fontWeight: 600 }}>{r.amount == null ? '—' : money(r.amount)}</td>
                     <td className="mono small">{r.number || '—'}</td>
                     <td className="nowrap"><span className="badge" title={r.source === 'daily' ? 'Raw daily file, found by transponder or plate' : 'Statement the warehouse has matched to vehicles'}>{r.source === 'daily' ? 'Daily file' : 'Statement'}</span></td>
+                    <td><LayerBadge layer={r.sourceTable?.layer} dataLayer={r.sourceTable?.dataLayer} /></td>
                     <td className="small muted nowrap">{r.loaded ? prettyDate(r.loaded) : '—'}</td>
                   </tr>
                 ))}
@@ -154,7 +156,7 @@ function Coverage({ n, year, rows }: { n: NetworkCoverage; year: number; rows: T
       <div className="cov-axis faint tiny"><span>{shortDay(n.days[0], year)}</span><span className="cov-legend"><span><i className="toll" />Tolls</span><span><i className="on" />Loaded, no tolls</span><span><i className="off" />Not loaded</span></span><span>{shortDay(n.days.at(-1) as string, year)}</span></div>
       <div className="faint small">
         From {n.feeds.map((f, i) => (
-          <span key={f.id}>{i ? ' · ' : ''}{f.label}: {f.from ? rangeText({ from: f.from, to: f.to || f.from }, year) : 'empty'}{f.lastLoad ? `, imported ${prettyDate(f.lastLoad)}` : ''}</span>
+          <span key={f.id}>{i ? ' · ' : ''}{f.label} <LayerBadge layer={f.sourceTable?.layer} dataLayer={f.sourceTable?.dataLayer} />: {f.from ? rangeText({ from: f.from, to: f.to || f.from }, year) : 'empty'}{f.lastLoad ? `, imported ${prettyDate(f.lastLoad)}` : ''}</span>
         ))}
       </div>
     </div>

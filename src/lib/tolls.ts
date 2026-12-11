@@ -82,7 +82,7 @@ export function summarize(v: TollVehicle, coverage: Record<string, TollNetworkCo
 
 /** The rows as a CSV file, ready to download. */
 export function tollsCsv(rows: TollRow[]): string {
-  const head = ['Date', 'Time', 'Network', 'Agency', 'Plaza', 'Toll', 'Transaction', 'Transponder or plate', 'Unit', 'Division', 'Source', 'Imported']
+  const head = ['Date', 'Time', 'Network', 'Agency', 'Plaza', 'Toll', 'Transaction', 'Transponder or plate', 'Unit', 'Division', 'Source', 'Imported', 'Source table', 'Data layer', 'Layer basis']
   const esc = (value: unknown) => {
     if (value === null || value === undefined) return ''
     let s = String(value)
@@ -92,7 +92,8 @@ export function tollsCsv(rows: TollRow[]): string {
   const lines = [head.join(',')]
   for (const r of rows) {
     lines.push([r.date, clockText(r.time), r.network, r.agency, r.plaza, r.amount, r.number, r.tag, r.unit, r.division,
-      r.source === 'daily' ? 'Daily file (not matched yet)' : 'Statement (matched)', r.loaded ? r.loaded.slice(0, 10) : ''].map(esc).join(','))
+      r.source === 'daily' ? 'Daily file (not matched yet)' : 'Statement (matched)', r.loaded ? r.loaded.slice(0, 10) : '',
+      r.sourceTable?.id || '', r.sourceTable?.dataLayer?.stage || 'Layer unconfirmed', r.sourceTable?.dataLayer?.detail || 'Layer information unavailable'].map(esc).join(','))
   }
   return `\ufeff${lines.join('\r\n')}`
 }

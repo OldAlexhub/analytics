@@ -13,9 +13,10 @@ import { Dialog, ErrorNote, Popover, Skeleton } from './ui'
 import { toast } from '../lib/stores'
 import { SaveViewButton } from './SaveView'
 import { copyText, downloadJson, downloadResult } from '../lib/download'
+import { SourceLayers } from './SourceLayers'
 
 /** Draws a finished result as a number, a chart or a table. */
-export function ResultView({ type, result, scope, title, onPick, asTable = false, tableHeight = 380 }: {
+interface ResultViewProps {
   type: TileType
   result: QueryResult
   scope: string
@@ -23,7 +24,14 @@ export function ResultView({ type, result, scope, title, onPick, asTable = false
   onPick?: (value: Cell) => void
   asTable?: boolean
   tableHeight?: number | string
-}) {
+  spec?: QuerySpec
+}
+
+export function ResultView(props: ResultViewProps) {
+  return <><SourceLayers sources={props.result.sources} spec={props.spec} /><ResultContent {...props} /></>
+}
+
+function ResultContent({ type, result, scope, title, onPick, asTable = false, tableHeight = 380 }: ResultViewProps) {
   if (type === 'kpi' && !asTable) {
     const measures = result.columns.filter((c) => c.role === 'measure')
     const shown = measures.length ? measures : result.columns.slice(0, 1)
@@ -46,6 +54,7 @@ export function QueryDialog({ result, spec, onClose }: { result: QueryResult; sp
   return (
     <Dialog title="How this was calculated" icon="code" onClose={onClose}>
       <div className="stack">
+        <SourceLayers sources={result.sources} spec={spec} details />
         <dl className="kv"><dt>Source</dt><dd><Link className="link" to={`/data/${encodeURIComponent(spec.table)}`}>{spec.table}</Link></dd><dt>Calculation</dt><dd>{result.columns.filter((c) => c.role === 'measure').map((c) => c.label).join(', ') || 'Individual records'}</dd><dt>Grouped by</dt><dd>{result.columns.filter((c) => c.role === 'dimension').map((c) => c.label).join(', ') || 'No grouping'}</dd><dt>Record versions</dt><dd>{spec.latest ? 'Newest version of each record' : 'All matching records'}</dd><dt>Active filters</dt><dd>{spec.filters?.length || 0}</dd><dt>Shown here</dt><dd>{result.rows.length.toLocaleString()} rows{result.truncated ? ' (limited preview)' : ''}</dd></dl>
         {spec.filters?.length ? <ul className="calculation-filters">{spec.filters.map((f, i) => <li key={i}>{f.field.replace(/^t\d+\./, '')} · {f.op} {f.value === undefined ? '' : JSON.stringify(f.value)}</li>)}</ul> : null}
         <details className="help-panel"><summary>Technical details: exact read-only query</summary><pre className="code">{result.sql}</pre>{params ? <pre className="code">{params}</pre> : null}</details>
@@ -150,7 +159,7 @@ export function Tile({ id, title, subtitle, type, spec, error, className = '', o
         {error ? <ErrorNote message={error} />
           : q.error && !result ? <ErrorNote message={q.error} onRetry={q.reload} />
             : !result ? <TileSkeleton type={type} />
-              : <ResultView type={type} result={result} scope={id} title={title} onPick={asTable ? undefined : onPick} asTable={asTable} />}
+              : <ResultView type={type} result={result} spec={spec || undefined} scope={id} title={title} onPick={asTable ? undefined : onPick} asTable={asTable} />}
       </div>
       {result && (result.truncated || (onPick && pickHint && !asTable)) ? (
         <footer className="tile-foot">

@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Icon } from './Icon'
-import type { FreshBrief, FreshStatus } from '../lib/types'
+import type { DataLayer, FreshBrief, FreshStatus } from '../lib/types'
+import { dataLayerOf, LAYER_LABELS } from '../lib/layers'
 import { dateRangeText, prettyDateTime, timeAgo } from '../lib/format'
 import { useToast } from '../lib/stores'
 import { STATUS_TEXT } from '../lib/labels'
@@ -136,12 +137,10 @@ export function LoadSparkline({ history, days = 60, height = 22 }: { history: { 
 
 // ─── Small pieces ───
 
-export function LayerBadge({ layer }: { layer: string | null }) {
-  if (!layer) return null
-  return <span className={`layer${layer === 'Gold' || layer === 'View' ? ' gold' : ''}`} title={LAYER_HELP[layer] || layer}>{layer === 'View' ? 'Curated' : layer}</span>
-}
-const LAYER_HELP: Record<string, string> = {
-  View: 'Curated view, ready for reporting', Gold: 'Business-ready', Silver: 'Cleaned', Bronze: 'Raw, as loaded', Raw: 'Raw file drop', Staging: 'Staging',
+export function LayerBadge({ layer, dataLayer }: { layer?: string | null; dataLayer?: DataLayer }) {
+  const info = dataLayerOf({ layer, dataLayer })
+  const label = LAYER_LABELS[info.stage || 'Unknown']
+  return <span className={`layer ${(info.stage || 'unknown').toLowerCase()}`} title={info.detail} aria-label={`${label}. ${info.detail}`}>{label}</span>
 }
 
 export function Skeleton({ height = 16, width = '100%', style }: { height?: number | string; width?: number | string; style?: CSSProperties }) {

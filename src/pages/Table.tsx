@@ -12,6 +12,7 @@ import { Empty, ErrorNote, LayerBadge, LoadSparkline, Skeleton, Spinner, StatusB
 import { STATUS_TEXT } from '../lib/labels'
 import { toast } from '../lib/stores'
 import { SourceScopeNote } from '../components/SourceScopeNote'
+import { SourceLayers } from '../components/SourceLayers'
 
 type Tab = 'overview' | 'columns' | 'preview' | 'connections' | 'freshness'
 const ROLE_ICON: Record<string, string> = { date: 'calendar', measure: 'hash', key: 'key', dimension: 'text', flag: 'toggle', text: 'text' }
@@ -56,7 +57,7 @@ export default function TablePage() {
         <div className="row" style={{ gap: 14, flex: 1, minWidth: 300, alignItems: 'flex-start' }}>
           <div className="icon-tile"><Icon name={DOMAIN_ICON[t.primaryDomain] || 'database'} size={20} /></div>
           <div style={{ minWidth: 0 }}>
-            <div className="row-wrap"><h1>{t.label}</h1><LayerBadge layer={t.layer} />{t.source ? <span className="badge">{t.source}</span> : null}</div>
+            <div className="row-wrap"><h1>{t.label}</h1><LayerBadge layer={t.layer} dataLayer={t.dataLayer} />{t.source ? <span className="badge">{t.source}</span> : null}</div>
             <div className="mono faint" style={{ marginTop: 4 }}>{t.database}.{t.schema}.{t.name} · {t.type === 'VIEW' ? 'view' : 'table'}</div>
             <div className="row-wrap small muted" style={{ marginTop: 8 }}>
               {f?.lastLoad ? <span className="fresh"><span className={`dot ${f.status}`} />Updated {timeAgo(f.lastLoad)} · {f.cadence.toLowerCase()}</span> : <span className="faint">{f ? STATUS_TEXT[f.status] : 'Freshness not checked yet'}</span>}
@@ -71,6 +72,7 @@ export default function TablePage() {
         </div>
       </div>
       <SourceScopeNote table={t} />
+      <SourceLayers sources={[t]} details />
       {t.recommendedForReporting ? <div className="note" style={{ marginBottom: 16 }}><Icon name="checkCircle" size={16} /><span>Current reporting source. Reports use this regularly loaded feed directly instead of its fixed historical view.</span></div> : null}
       {t.versionKeys ? (
         <div className="note" style={{ marginBottom: 16 }}><Icon name="layers" size={16} /><span>This feed keeps a full copy of every load. Compass counts only the newest version of each record (by <b>{t.versionKeys.join(', ')}</b>), so totals are not inflated.</span></div>
@@ -237,7 +239,7 @@ function ConnectionsTab({ table }: { table: TableDetail }) {
                   <td className="mono small">{rel.column}</td>
                   <td className="faint"><Icon name="arrowRight" size={14} /></td>
                   <td>
-                    <Link to={`/data/${encodeURIComponent(rel.other)}?tab=connections`} className="title">{rel.otherLabel}</Link> <LayerBadge layer={rel.otherLayer} />
+                    <Link to={`/data/${encodeURIComponent(rel.other)}?tab=connections`} className="title">{rel.otherLabel}</Link> <LayerBadge layer={rel.otherLayer} dataLayer={rel.otherDataLayer} />
                     <div className="faint mono" style={{ fontSize: 11.5 }}>{rel.other.split('.').slice(1).join('.')} · {rel.otherColumn}</div>
                   </td>
                   <td className="small muted" style={{ maxWidth: 280 }}>{rel.source === 'declared' ? 'Declared key' : rel.kind === 'shared' ? 'Same identifier' : 'Looks like a lookup'}<div className="faint tiny">{rel.reason}</div></td>

@@ -126,6 +126,7 @@ export default function ExplorePage() {
             <div>
               <h4>1. Your data source</h4>
               <TablePicker label={main?.label || spec.table} onPick={pickTable} />
+              {main ? <div style={{ marginTop: 8 }}><LayerBadge layer={main.layer} dataLayer={main.dataLayer} /><div className="tiny muted">Layer inferred from naming; check source details.</div></div> : null}
               {main?.versionKeys ? (
                 <label className="check small" style={{ marginTop: 8 }}>
                   <input type="checkbox" checked={Boolean(spec.latest)} onChange={(e) => update({ latest: e.target.checked && main.ingestionColumn ? { keys: main.versionKeys!, orderBy: main.ingestionColumn } : undefined })} />
@@ -210,14 +211,14 @@ export default function ExplorePage() {
               <div className={`tile-body${query.refreshing ? ' refreshing' : ''}`} style={{ minHeight: 320, paddingBottom: 18 }}>
                 {incomplete ? <Empty icon="filter" title="Finish your selection">Choose a field and filter value to update your chart.</Empty> : query.error ? <ErrorNote message={query.error} onRetry={query.reload} />
                   : !query.data ? <Skeleton height={300} />
-                    : <ResultView type={type} result={query.data} title={summary} scope={`explore:${debounced?.table}`} asTable={asTable} tableHeight="62vh" />}
+                    : <ResultView type={type} result={query.data} spec={debounced || undefined} title={summary} scope={`explore:${debounced?.table}`} asTable={asTable} tableHeight="62vh" />}
               </div>
               {query.data?.truncated ? <div className="tile-foot"><Icon name="info" size={12} />Showing the first {formatNumber(query.data.rows.length)} rows. CSV downloads support up to 50,000 rows.</div> : null}
             </div>
             {query.data && type !== 'table' && type !== 'kpi' && !asTable && query.data.rows.length ? (
               <details className="card">
                 <summary className="card-pad" style={{ cursor: 'pointer', fontWeight: 600 }}>Numbers behind the chart</summary>
-                <div style={{ padding: '0 16px 16px' }}><ResultView type="table" result={query.data} scope="explore-table" tableHeight={360} /></div>
+                <div style={{ padding: '0 16px 16px' }}><ResultView type="table" result={query.data} spec={debounced || undefined} scope="explore-table" tableHeight={360} /></div>
               </details>
             ) : null}
           </section>
@@ -447,7 +448,7 @@ function TableSearch({ onPick, autoFocus = true }: { onPick: (id: string) => voi
           <button key={t.id} className="menu-item" onClick={() => onPick(t.id)}>
             <Icon name={DOMAIN_ICON[t.primaryDomain] || 'table'} size={15} />
             <span style={{ minWidth: 0, flex: 1 }}>
-              <span className="row" style={{ gap: 6 }}><span className="ellipsis" style={{ fontWeight: 550 }}>{t.label}</span><LayerBadge layer={t.layer} /></span>
+              <span className="row" style={{ gap: 6 }}><span className="ellipsis" style={{ fontWeight: 550 }}>{t.label}</span><LayerBadge layer={t.layer} dataLayer={t.dataLayer} /></span>
               <span className="faint mono ellipsis" style={{ display: 'block', fontSize: 11 }}>{t.schema}.{t.name}</span>
             </span>
           </button>
@@ -464,7 +465,7 @@ function StartPicker({ onPick }: { onPick: (id: string) => void }) {
     <div className="analysis-start grid">
       <section className="card card-pad">
         <h2 style={{ fontSize: 15, fontWeight: 650, marginBottom: 10 }}>Choose the data you want to explore</h2>
-        <p className="builder-help">Search by a familiar topic. Prepared data appears first.</p>
+        <p className="builder-help">Search by a familiar topic. Current reporting sources appear first; check their layer and update status.</p>
         <TableSearch onPick={onPick} autoFocus={false} />
       </section>
       <section>
@@ -474,11 +475,11 @@ function StartPicker({ onPick }: { onPick: (id: string) => void }) {
             {popular.map((t) => (
               <button key={t.id} className="card domain-card" onClick={() => onPick(t.id)}>
                 <div className="icon-tile"><Icon name={DOMAIN_ICON[t.primaryDomain] || 'table'} size={18} /></div>
-                <div style={{ minWidth: 0 }}><h3 className="ellipsis">{t.label}</h3><p className="ellipsis">{t.schema}.{t.name}</p></div>
+                <div style={{ minWidth: 0 }}><h3 className="ellipsis">{t.label}</h3><LayerBadge layer={t.layer} dataLayer={t.dataLayer} /><p className="ellipsis">{t.schema}.{t.name}</p></div>
               </button>
             ))}
           </div>
-        ) : <Empty title="No curated views found" />}
+        ) : <Empty title="No suggested sources found" />}
         <div className="note" style={{ marginTop: 16 }}><Icon name="info" size={18} /><span>Prefer a head start? Open a <Link to="/reports" className="link">ready-made report</Link>, then choose “Customize in Analytics” from a chart’s options.</span></div>
       </section>
     </div>

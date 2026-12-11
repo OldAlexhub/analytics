@@ -43,7 +43,22 @@ export interface ResultColumn {
 export type Cell = string | number | boolean | null
 export type Row = Record<string, Cell>
 
+export interface DataLayer {
+  stage: 'Bronze' | 'Silver' | 'Gold' | null
+  basis: 'name' | 'unconfirmed' | 'conflict'
+  detail: string
+}
+
+export interface SourceInfo {
+  id: string
+  label: string
+  type?: string | null
+  layer?: string | null
+  dataLayer?: DataLayer
+}
+
 export interface QueryResult {
+  sources?: SourceInfo[]
   columns: ResultColumn[]
   rows: Row[]
   truncated: boolean
@@ -76,6 +91,7 @@ export interface FreshEntry extends FreshBrief {
 }
 
 export interface TableLite {
+  dataLayer?: DataLayer
   historicalWindow?: { sourceId: string; column: string; from: string; to: string } | null
   currentSourceId?: string | null
   recommendedForReporting?: boolean
@@ -126,6 +142,7 @@ export interface Relationship {
   otherColumn: string
   otherLabel: string
   otherLayer: string | null
+  otherDataLayer?: DataLayer
   verification?: { sampled: number; matched: number; matchRate: number; targetRows: number; targetDistinct: number; targetUnique: boolean; checkedAt: string } | null
 }
 
@@ -186,7 +203,7 @@ export interface ReportFilter {
 }
 
 export interface ReportFreshness {
-  sources: ({ id: string; label: string } & Partial<FreshBrief>)[]
+  sources: (SourceInfo & Partial<FreshBrief>)[]
   status: FreshStatus
   lastUpdated: string | null
   newestUpdate: string | null
@@ -223,7 +240,7 @@ export interface Overview {
   freshness: {
     counts: Record<FreshStatus, number>
     lastLoad: string | null
-    recent: { id: string; label: string; layer: string | null; lastLoad: string; status: FreshStatus }[]
+    recent: (SourceInfo & { lastLoad: string; status: FreshStatus })[]
     progress: FreshProgress
   }
   domains: { id: string; label: string; tables: number }[]
@@ -236,12 +253,13 @@ export interface FreshProgress { running: boolean; checkedAt: string | null; don
 export interface SearchResults {
   query: string
   reports: { type: 'report'; id: string; title: string; description: string; category: string; available: boolean; score: number }[]
-  tables: { type: 'table'; id: string; label: string; name: string; schema: string; database: string; layer: string | null; source: string | null; domains: string[]; columns: number; rowCount: number | null; matchedColumns: string[]; score: number }[]
-  columns: { type: 'column'; table: string; tableLabel: string; layer: string | null; column: string; label: string; role: ColumnRole; dataType: string }[]
+  tables: { type: 'table'; id: string; label: string; name: string; schema: string; database: string; layer: string | null; dataLayer?: DataLayer; source: string | null; domains: string[]; columns: number; rowCount: number | null; matchedColumns: string[]; score: number }[]
+  columns: { type: 'column'; table: string; tableLabel: string; layer: string | null; dataLayer?: DataLayer; column: string; label: string; role: ColumnRole; dataType: string }[]
   domains: { type: 'domain'; id: string; label: string; tables: number }[]
 }
 
 export interface ValueHit {
+  dataLayer?: DataLayer
   table: string
   label: string
   layer: string | null
@@ -276,6 +294,7 @@ export interface AskAnswer {
 // ─── Vehicle toll lookup ───
 
 export interface TollRow {
+  sourceTable?: SourceInfo
   date: string
   time: string | null
   number: string | null
@@ -319,7 +338,7 @@ export interface TollVehicle {
   tollPassConflict?: boolean
 }
 
-export interface TollFeedCoverage { id: string; label: string; table: string; kind: 'matched' | 'daily'; from: string | null; to: string | null; days: number; lastLoad: string | null }
+export interface TollFeedCoverage { id: string; label: string; table: string; sourceTable?: SourceInfo; kind: 'matched' | 'daily'; from: string | null; to: string | null; days: number; lastLoad: string | null }
 export interface TollNetworkCoverage { network: string; days: string[]; feeds: TollFeedCoverage[] }
 
 export interface TollLookup {

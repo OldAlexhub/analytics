@@ -7,10 +7,11 @@ import { Icon } from '../components/Icon'
 import { DOMAIN_ICON } from '../lib/labels'
 import { Empty, ErrorNote, LayerBadge, Skeleton, StatusBadge } from '../components/ui'
 import { toast } from '../lib/stores'
+import { dataLayerOf, layerKey, LAYER_LABELS } from '../lib/layers'
+import { LayerGuide } from '../components/SourceLayers'
 
 const LAYER_RANK: Record<string, number> = { View: 0, Gold: 1, Silver: 2, Bronze: 4, Staging: 5, Raw: 6 }
 const DOMAIN_LABEL: Record<string, string> = { tolls: 'Tolls', vehicles: 'Vehicles', providers: 'Providers', operators: 'Operators', trips: 'Trips & runs', performance: 'Performance', finance: 'Finance', uber: 'Uber', other: 'Other' }
-const LAYER_LABEL: Record<string, string> = { View: 'Curated views', Gold: 'Gold', Silver: 'Silver (cleaned)', Bronze: 'Bronze (raw)', Raw: 'Raw' }
 
 export default function CatalogPage() {
   const [params, setParams] = useSearchParams()
@@ -39,7 +40,7 @@ export default function CatalogPage() {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean)
   const shown = scoped
     .filter((t) => !domain || t.domains.includes(domain))
-    .filter((t) => !layer || (t.layer || 'Other') === layer)
+    .filter((t) => !layer || layerKey(t) === (['View', 'Other', 'Raw', 'Staging'].includes(layer) ? 'Unknown' : layer))
     .filter((t) => words.every((w) => `${t.label} ${t.name} ${t.schema} ${t.database} ${t.source || ''} ${t.domains.join(' ')}`.toLowerCase().includes(w)))
     .sort((a, b) => {
       if (sort === 'name') return a.label.localeCompare(b.label)
@@ -48,7 +49,6 @@ export default function CatalogPage() {
       return Number(!!b.recommendedForReporting) - Number(!!a.recommendedForReporting) || Number(!!a.historicalWindow) - Number(!!b.historicalWindow) || (LAYER_RANK[a.layer || ''] ?? 3) - (LAYER_RANK[b.layer || ''] ?? 3) || a.label.localeCompare(b.label)
     })
   const domains = Object.keys(DOMAIN_LABEL).filter((d) => tables.some((t) => t.domains.includes(d)))
-  const layers = [...new Set(tables.map((t) => t.layer || 'Other'))].sort((a, b) => (LAYER_RANK[a] ?? 3) - (LAYER_RANK[b] ?? 3))
   const pages = Math.max(1, Math.ceil(shown.length / 24))
   const current = Math.min(page, pages)
   const visible = shown.slice((current - 1) * 24, current * 24)
@@ -58,7 +58,7 @@ export default function CatalogPage() {
       <div className="page-head">
         <div>
           <h1>Data catalog</h1>
-          <p>Find the right data for your question. Start with prepared sources, then open a source to see its records, fields and update history.</p>
+          <p>Find the right data for your question. Check each source's preparation layer and update status, then explore its records.</p>
         </div>
         <button className="btn" disabled={scanning} onClick={async () => {
           setScanning(true)
@@ -68,9 +68,10 @@ export default function CatalogPage() {
         }}><Icon name="refresh" size={16} />{scanning ? 'Scanning sources…' : 'Scan connected sources'}</button>
       </div>
 
+      <LayerGuide />
       <div className="catalog-scopes">{[
-        { id: 'ready', title: 'Recommended for reporting', text: 'Current reporting sources and prepared views.', count: tables.filter((t) => !t.historicalWindow && (t.recommendedForReporting || t.layer === 'View' || t.layer === 'Gold')).length, icon: 'report' },
-        { id: 'cleaned', title: 'Cleaned source data', text: 'More detail for your own analysis.', count: tables.filter((t) => t.layer === 'Silver').length, icon: 'layers' },
+        { id: 'ready', title: 'Reporting sources', text: 'Current feeds, Gold sources and SQL views. Check each layer.', count: tables.filter((t) => !t.historicalWindow && (t.recommendedForReporting || t.layer === 'View' || t.layer === 'Gold')).length, icon: 'report' },
+        { id: 'cleaned', title: 'Silver sources', text: 'Named for the cleaned-data stage. Quality is not certified.', count: tables.filter((t) => t.layer === 'Silver').length, icon: 'layers' },
         { id: 'all', title: 'All connected data', text: 'Includes raw files, test copies and other sources.', count: catalog.data?.summary.tableCount || tables.length, icon: 'database' },
       ].map((s) => <button className={`card scope-card${scope === s.id ? ' selected' : ''}`} key={s.id} aria-pressed={scope === s.id} onClick={() => { const next = new URLSearchParams(params); next.set('scope', s.id); if (s.id === 'all') next.set('all', '1'); else next.delete('all'); next.delete('layer'); next.delete('page'); setParams(next) }}><div className="row"><Icon name={s.icon} size={20} /><strong>{s.count}</strong></div><h2>{s.title}</h2><p>{s.text}</p></button>)}</div>
 
@@ -79,10 +80,10 @@ export default function CatalogPage() {
           <Icon name="search" size={15} />
           <input className="input" aria-label="Search data sources" placeholder="Find data by topic, source or name…" value={q} onChange={(e) => { setQ(e.target.value); set('page', null) }} />
         </div>
-        {details ? <select className="select" style={{ width: 'auto' }} value={layer} onChange={(e) => set('layer', e.target.value || null)} aria-label="Layer">
+        <select className="select" style={{ width: 'auto', maxWidth: '100%' }} value={['View', 'Other', 'Raw', 'Staging'].includes(layer) ? 'Unknown' : layer} onChange={(e) => { const next = new URLSearchParams(params); if (e.target.value) { next.set('layer', e.target.value); next.set('scope', 'all'); next.set('all', '1') } else next.delete('layer'); next.delete('page'); setParams(next, { replace: true }) }} aria-label="Data layer">
           <option value="">All layers</option>
-          {layers.map((l) => <option key={l} value={l}>{LAYER_LABEL[l] || l}</option>)}
-        </select> : null}
+          {Object.entries(LAYER_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
         <select className="select" style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort">
           <option value="best">Recommended first</option>
           <option value="name">Name</option>
@@ -110,11 +111,12 @@ export default function CatalogPage() {
       {!details ? <div className="grid-cards">{!catalog.data && !catalog.error ? [0, 1, 2].map((i) => <Skeleton height={190} key={i} />) : visible.map((t) => <article className="card source-card" key={t.id}>
         <div className="row-wrap"><span className="badge">{DOMAIN_LABEL[t.primaryDomain] || 'Other'}</span>{t.hidden ? <span className="badge warning">Raw file / test copy</span> : null}<span className="spacer" /><StatusBadge status={t.freshness?.status || 'unknown'} /></div>
         <h3><Link to={`/data/${encodeURIComponent(t.id)}`}>{t.label}</Link></h3>
+        <div className="row-wrap"><LayerBadge layer={t.layer} dataLayer={t.dataLayer} />{t.type === 'VIEW' ? <span className="badge">SQL view</span> : null}<span className="tiny muted">{dataLayerOf(t).stage ? 'Inferred from naming' : 'Needs confirmation'}</span></div>
         <p>{t.source || 'Connected warehouse'} · {t.columns} fields</p>
         {t.recommendedForReporting ? <span className="badge good">Current reporting source</span> : null}
         {t.historicalWindow ? <p className="small muted">Fixed range: {t.historicalWindow.from} to {t.historicalWindow.to}. {t.currentSourceId ? <Link className="link" to={`/data/${encodeURIComponent(t.currentSourceId)}`}>Open current source</Link> : null}</p> : null}
         <p className="small muted">{t.freshness?.lastLoad ? `Updated ${timeAgo(t.freshness.lastLoad)}` : 'Update time not yet confirmed'}</p>
-        <details className="source-id"><summary>Source identity</summary><code>{t.id}</code><LayerBadge layer={t.layer} /></details>
+        <details className="source-id"><summary>Source identity &amp; layer evidence</summary><code>{t.id}</code><p>{dataLayerOf(t).detail}</p></details>
         <Link className="report-open" to={`/data/${encodeURIComponent(t.id)}`}>Explore this data<Icon name="arrowRight" size={15} /></Link>
       </article>)}</div> : <div className="card" style={{ overflowX: 'auto' }}>
         {!catalog.data && !catalog.error ? <div className="card-pad stack">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} height={36} />)}</div> : (
@@ -122,7 +124,7 @@ export default function CatalogPage() {
             <thead>
               <tr>
                 <th>Table</th>
-                <th>Layer</th>
+                <th>Data layer</th>
                 <th>Area</th>
                 <th className="r">Rows</th>
                 <th>Updated</th>
@@ -140,7 +142,7 @@ export default function CatalogPage() {
                       </div>
                     </div>
                   </td>
-                  <td><LayerBadge layer={t.layer} />{t.hidden ? <span className="badge" style={{ marginLeft: 6 }}>hidden</span> : null}</td>
+                  <td><LayerBadge layer={t.layer} dataLayer={t.dataLayer} /><div className="faint tiny">{dataLayerOf(t).stage ? 'Inferred from naming' : 'Needs confirmation'}</div>{t.hidden ? <span className="badge" style={{ marginLeft: 6 }}>hidden</span> : null}</td>
                   <td className="muted small">{t.domains.slice(0, 2).map((d) => DOMAIN_LABEL[d] || d).join(', ') || '—'}</td>
                   <td className="r">{t.rowCount !== null ? formatNumber(t.rowCount) : t.freshness?.rows != null ? formatNumber(t.freshness.rows) : <span className="faint">—</span>}</td>
                   <td>

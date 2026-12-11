@@ -12,6 +12,7 @@ import { Empty, ErrorNote, Popover, Skeleton, StatusBadge } from '../components/
 import { STATUS_TEXT } from '../lib/labels'
 import { copyText } from '../lib/download'
 import { toast } from '../lib/stores'
+import { SourceLayers } from '../components/SourceLayers'
 
 /** Adds the report's filter values to one tile, using the tile's own column for each filter. */
 function filtered(tile: TileDef, defs: ReportFilter[], params: URLSearchParams, anchors: Record<string, string | null>) {
@@ -135,6 +136,7 @@ export default function ReportPage() {
         </Popover>
       </div>
 
+      <SourceLayers sources={fresh.sources} />
       {defs.length ? (
         <div className="filterbar">
           {defs.map((f) => f.type === 'dateRange'

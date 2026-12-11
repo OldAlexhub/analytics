@@ -147,7 +147,7 @@ export function Home() {
                   <Link key={r.id} to={`/data/${encodeURIComponent(r.id)}`} className="menu-item">
                     <span className={`dot ${r.status}`} />
                     <span className="ellipsis" style={{ fontWeight: 500 }}>{r.label}</span>
-                    <LayerBadge layer={r.layer} />
+                    <LayerBadge layer={r.layer} dataLayer={r.dataLayer} />
                     <span className="faint small" style={{ marginLeft: 'auto' }} title={prettyDateTime(r.lastLoad)}>{timeAgo(r.lastLoad)}</span>
                   </Link>
                 ))}

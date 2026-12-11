@@ -6,6 +6,8 @@ import { dateRangeText, formatNumber, prettyDateTime, timeAgo } from '../lib/for
 import { Icon } from '../components/Icon'
 import { ErrorNote, LayerBadge, LoadSparkline, Skeleton, StatusBadge } from '../components/ui'
 import { STATUS_TEXT, cadenceText } from '../lib/labels'
+import { dataLayerOf, layerKey, LAYER_LABELS } from '../lib/layers'
+import { LayerGuide } from '../components/SourceLayers'
 
 type Row = Omit<TableLite, 'freshness'> & { freshness: FreshEntry | null }
 const STATUSES: FreshStatus[] = ['fresh', 'aging', 'stale', 'untracked', 'unknown', 'historical']
@@ -14,13 +16,14 @@ const RANK: Record<FreshStatus, number> = { stale: 0, aging: 1, fresh: 2, unknow
 export default function HealthPage() {
   const [params, setParams] = useSearchParams()
   const status = (params.get('status') as FreshStatus | 'missing' | null) || null
+  const layer = params.get('layer') || ''
   const [q, setQ] = useState('')
-  const [curatedOnly, setCuratedOnly] = useState(true)
+  const [curatedOnly, setCuratedOnly] = useState(!layer)
   const [sort, setSort] = useState<'updated' | 'status' | 'name'>('status')
   const [details, setDetails] = useState(false)
   const page = Math.max(1, Number(params.get('page')) || 1)
   const reports = useApi<{ reports: ReportSummary[] }>('/reports')
-  const data = useApi<{ progress: FreshProgress; tables: Row[] }>('/freshness', { maxAgeMs: 15_000, keepPrevious: true })
+  const data = useApi<{ progress: FreshProgress; tables: Row[] }>(`/freshness${curatedOnly ? '' : '?all=1'}`, { maxAgeMs: 15_000, keepPrevious: true })
   useEffect(() => { document.title = 'Data health · Compass Analytics' }, [])
 
   // While the background check runs, refresh every few seconds.
@@ -34,7 +37,7 @@ export default function HealthPage() {
   }, [running])
 
   const all = data.data?.tables || []
-  const scoped = all.filter((t) => !curatedOnly || !t.historicalWindow && (t.recommendedForReporting || t.layer === 'View' || t.layer === 'Gold' || t.layer === 'Silver'))
+  const scoped = all.filter((t) => !layer || layerKey(t) === layer).filter((t) => !curatedOnly || !t.historicalWindow && (t.recommendedForReporting || t.layer === 'View' || t.layer === 'Gold' || t.layer === 'Silver'))
   const counts = Object.fromEntries(STATUSES.map((s) => [s, scoped.filter((t) => (t.freshness?.status || 'unknown') === s).length])) as Record<FreshStatus, number>
   const words = q.toLowerCase().split(/\s+/).filter(Boolean)
   const shown = scoped
@@ -50,6 +53,7 @@ export default function HealthPage() {
   const pages = Math.max(1, Math.ceil(shown.length / 25))
   const current = Math.min(page, pages)
   const setPage = (value: number) => { const next = new URLSearchParams(params); next.set('page', String(value)); setParams(next, { replace: true }) }
+  const setStatus = (value: string | null) => { const next = new URLSearchParams(params); if (value) next.set('status', value); else next.delete('status'); next.delete('page'); setParams(next, { replace: true }) }
   const affected = (reports.data?.reports || []).filter((r) => r.origin !== 'generated' && r.tables.some((id) => scoped.some((t) => t.id === id && ['stale', 'aging'].includes(t.freshness?.status || ''))))
 
   return (
@@ -61,6 +65,7 @@ export default function HealthPage() {
         </div>
       </div>
 
+      <LayerGuide />
       <div className="health-summary card">
         <div className="icon-tile"><Icon name={counts.stale ? 'alert' : 'pulse'} size={25} /></div>
         <div><h2>{!data.data ? 'Checking your data status…' : counts.stale ? `${counts.stale} sources are behind their usual schedule` : counts.aging ? `${counts.aging} sources are getting older` : 'No late loads identified in this selection'}</h2><p>{counts.unknown + counts.untracked} sources have unconfirmed update times. Freshness reflects load timing, not whether every value is correct.</p></div>
@@ -82,12 +87,12 @@ export default function HealthPage() {
           <span className="v" title={newest ? prettyDateTime(newest) : undefined}>{newest ? timeAgo(newest) : '—'}</span>
         </div>
         {(['fresh', 'aging', 'stale'] as FreshStatus[]).map((s) => (
-          <button key={s} className={`mini-stat${status === s ? ' on' : ''}`} onClick={() => setParams(status === s ? {} : { status: s }, { replace: true })} aria-pressed={status === s}>
+          <button key={s} className={`mini-stat${status === s ? ' on' : ''}`} onClick={() => setStatus(status === s ? null : s)} aria-pressed={status === s}>
             <span className="l"><span className={`dot ${s}`} />{STATUS_TEXT[s]}</span>
             <span className="v">{counts[s]}</span>
           </button>
         ))}
-        <button className={`mini-stat${status === 'missing' ? ' on' : ''}`} aria-pressed={status === 'missing'} onClick={() => setParams(status === 'missing' ? {} : { status: 'missing' }, { replace: true })}>
+        <button className={`mini-stat${status === 'missing' ? ' on' : ''}`} aria-pressed={status === 'missing'} onClick={() => setStatus(status === 'missing' ? null : 'missing')}>
           <span className="l"><span className="dot untracked" />Update time unconfirmed</span>
           <span className="v">{counts.untracked + counts.unknown}</span>
         </button>
@@ -95,17 +100,18 @@ export default function HealthPage() {
 
       <div className="row-wrap" style={{ marginBottom: 14 }}>
         <div className="input-icon" style={{ width: 320, maxWidth: '100%' }}><Icon name="search" size={15} /><input className="input" aria-label="Search source health" placeholder="Find a data source" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <select className="select" style={{ width: 'auto', maxWidth: '100%' }} value={layer} aria-label="Data layer" onChange={(e) => { const next = new URLSearchParams(params); if (e.target.value) next.set('layer', e.target.value); else next.delete('layer'); next.delete('page'); setCuratedOnly(false); setParams(next, { replace: true }) }}><option value="">All layers</option>{Object.entries(LAYER_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
         <select className="select" style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort">
           <option value="updated">Most recently updated</option>
           <option value="status">Most behind first</option>
           <option value="name">Name</option>
         </select>
-        {status ? <button className="btn btn-ghost btn-sm" onClick={() => setParams({}, { replace: true })}><Icon name="x" size={14} />{status === 'missing' ? 'Update time unconfirmed' : STATUS_TEXT[status]}</button> : null}
+        {status ? <button className="btn btn-ghost btn-sm" onClick={() => setStatus(null)}><Icon name="x" size={14} />{status === 'missing' ? 'Update time unconfirmed' : STATUS_TEXT[status]}</button> : null}
         <span className="spacer" />
         <button className="btn" aria-pressed={details} onClick={() => setDetails(!details)}>{details ? 'Simple view' : 'Load details'}</button>
         <label className="check">
-          <button className={`switch${curatedOnly ? ' on' : ''}`} onClick={() => setCuratedOnly((v) => !v)} aria-pressed={curatedOnly} aria-label="Only report-ready tables" />
-          Only report-ready tables
+          <button className={`switch${curatedOnly ? ' on' : ''}`} onClick={() => { setCuratedOnly((v) => !v); setPage(1) }} aria-pressed={curatedOnly} aria-label="Reporting sources only" />
+          Reporting sources only
         </label>
       </div>
 
@@ -116,6 +122,7 @@ export default function HealthPage() {
             <thead>
               <tr>
                 <th>Data source</th>
+                <th>Data layer</th>
                 <th>Last updated</th>
                 <th>Status</th>
                 <th>Data covers</th>
@@ -132,11 +139,11 @@ export default function HealthPage() {
                     <td style={{ maxWidth: 320 }}>
                       <div className="row" style={{ gap: 8 }}>
                         <Link to={`/data/${encodeURIComponent(t.id)}?tab=freshness`} className="title ellipsis">{t.label}</Link>
-                        <LayerBadge layer={t.layer} />
                       </div>
-                      <div className="faint tiny">{t.database} · {t.historicalWindow ? 'Fixed historical view' : t.recommendedForReporting ? 'Current reporting source' : t.layer === 'Silver' ? 'Cleaned copy' : t.layer === 'Bronze' ? 'Source feed' : 'Reporting view'}</div>
+                      <div className="faint tiny">{t.database} · {t.historicalWindow ? 'Fixed historical view' : t.recommendedForReporting ? 'Current reporting source' : t.type === 'VIEW' ? 'SQL view' : 'Table'}</div>
                       {details ? <div className="faint mono ellipsis" style={{ fontSize: 11.5 }}>{t.schema}.{t.name}</div> : null}
                     </td>
+                    <td><LayerBadge layer={t.layer} dataLayer={t.dataLayer} /><div className="faint tiny">{dataLayerOf(t).stage ? 'Inferred from naming' : 'Needs confirmation'}</div></td>
                     <td className="nowrap">
                       {f?.lastLoad ? <><div style={{ fontWeight: 600 }}>{timeAgo(f.lastLoad)}</div><div className="faint tiny">{prettyDateTime(f.lastLoad)}</div></> : <span className="faint">—</span>}
                     </td>

@@ -93,7 +93,7 @@ function Results({ q }: { q: string }) {
                   <Link key={t.id} to={`/data/${encodeURIComponent(t.id)}`} className="menu-item" style={{ alignItems: 'flex-start' }}>
                     <Icon name={DOMAIN_ICON[t.domains[0]] || 'table'} size={16} />
                     <span style={{ minWidth: 0, flex: 1 }}>
-                      <span className="row" style={{ gap: 6 }}><span style={{ fontWeight: 600 }} className="ellipsis">{t.label}</span><LayerBadge layer={t.layer} /></span>
+                      <span className="row" style={{ gap: 6 }}><span style={{ fontWeight: 600 }} className="ellipsis">{t.label}</span><LayerBadge layer={t.layer} dataLayer={t.dataLayer} /></span>
                       <span className="faint small mono ellipsis" style={{ display: 'block' }}>{t.database}.{t.schema}.{t.name}</span>
                       {t.matchedColumns.length ? <span className="muted small" style={{ display: 'block' }}>Columns: {t.matchedColumns.join(', ')}</span> : null}
                     </span>
@@ -110,6 +110,7 @@ function Results({ q }: { q: string }) {
                   <Link key={`${c.table}.${c.column}`} to={`/data/${encodeURIComponent(c.table)}?tab=columns&column=${encodeURIComponent(c.column)}`} className="menu-item">
                     <Icon name={c.role === 'measure' ? 'hash' : c.role === 'date' ? 'calendar' : 'text'} size={16} />
                     <span className="ellipsis"><b style={{ fontWeight: 600 }}>{c.label}</b> <span className="muted">in {c.tableLabel}</span></span>
+                    <LayerBadge layer={c.layer} dataLayer={c.dataLayer} />
                   </Link>
                 ))}
               </div>
@@ -189,7 +190,7 @@ function AnswerCard({ answer, loading, error, onRetry }: { answer?: AskAnswer; l
             <div className="muted" style={{ marginTop: 6 }}>{measure?.label}</div>
           </div>
         ) : result && !empty ? (
-          <ResultView type={type} result={result} scope={`ask:${answer.subject?.id}`} title={answer.title} asTable={asTable} tableHeight={460} />
+          <ResultView type={type} result={result} spec={answer.spec} scope={`ask:${answer.subject?.id}`} title={answer.title} asTable={asTable} tableHeight={460} />
         ) : null}
         {answer.note ? <div className={`note${empty ? ' warn' : ''}`}><Icon name="info" size={16} /><span>{answer.note}</span></div> : null}
         {answer.ignored?.length ? <div className="faint small">Words I did not use: {answer.ignored.join(', ')}. Rephrase if they matter.</div> : null}
@@ -239,7 +240,7 @@ function ValueSearch({ q }: { q: string }) {
             <div className="card-head" style={{ paddingBottom: 10 }}>
               <Icon name={DOMAIN_ICON[hit.domains[0]] || 'table'} size={16} />
               <Link to={`/data/${encodeURIComponent(hit.table)}`}><h3 style={{ fontSize: 14.5 }}>{hit.label}</h3></Link>
-              <LayerBadge layer={hit.layer} />
+              <LayerBadge layer={hit.layer} dataLayer={hit.dataLayer} />
               <span className="muted small">{formatNumber(hit.total)} matching row{hit.total === 1 ? '' : 's'} · in {hit.matchedColumns.map((c) => hit.columns.find((x) => x.name === c)?.label || c).join(', ')}</span>
               <span className="spacer" />
               <Link className="btn btn-sm" to={exploreLink(spec, 'table')}>See all <Icon name="arrowRight" size={14} /></Link>

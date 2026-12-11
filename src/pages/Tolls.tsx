@@ -7,7 +7,7 @@ import { prettyDate } from '../lib/format'
 import { rangeText, toRanges } from '../lib/tolls'
 import { Icon } from '../components/Icon'
 import { VehicleTolls } from '../components/VehicleTolls'
-import { Empty, ErrorNote, Skeleton } from '../components/ui'
+import { Empty, ErrorNote, LayerBadge, Skeleton } from '../components/ui'
 
 /** Check one vehicle's tolls: by unit, plate, transponder or VIN, from a chosen date. */
 export default function TollsPage() {
@@ -81,7 +81,7 @@ function CoverageCard({ coverage }: { coverage?: Record<string, TollNetworkCover
           <div key={n.network}>
             <div style={{ fontWeight: 600 }}>{n.network}: {n.days.length ? toRanges(n.days).map((r) => rangeText(r, year)).join(', ') : 'no data'}</div>
             <div className="faint small" style={{ marginTop: 2 }}>
-              {n.feeds.map((f, i) => <span key={f.id}>{i ? ' · ' : ''}{f.label}{f.lastLoad ? `, last imported ${prettyDate(f.lastLoad)}` : ''}</span>)}
+              {n.feeds.map((f, i) => <span key={f.id}>{i ? ' · ' : ''}{f.label} <LayerBadge layer={f.sourceTable?.layer} dataLayer={f.sourceTable?.dataLayer} />{f.lastLoad ? `, last imported ${prettyDate(f.lastLoad)}` : ''}</span>)}
             </div>
           </div>
         ))}

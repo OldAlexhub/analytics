@@ -4,7 +4,8 @@ import { gzipSync, constants } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../server/public');
+const clientRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = path.resolve(clientRoot, process.argv[2] || 'dist');
 const COMPRESSIBLE = /\.(js|css|html|svg|json|txt|map)$/i;
 
 async function walk(dir) {

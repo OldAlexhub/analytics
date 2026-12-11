@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/compress.mjs",
+    "build:server": "tsc -b && vite build --outDir ../server/public && node scripts/compress.mjs ../server/public",
     "lint": "eslint .",
     "test:ux": "node scripts/ux-smoke.mjs",
     "preview": "vite preview"

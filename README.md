@@ -1,78 +1,34 @@
-# React + TypeScript + Vite
+# Compass Analytics frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React, TypeScript, and Vite frontend for the Compass Analytics API.
 
-Currently, two official plugins are available:
+## Deploy to Render
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+This repository contains the frontend at its root. Configure the Render **Static Site** with:
 
-## React Compiler
+| Setting | Value |
+| --- | --- |
+| Root Directory | Leave blank |
+| Build Command | `npm ci && npm run build` |
+| Publish Directory | `dist` |
+| Environment variable | `VITE_API_URL=https://warehouse-analytics-backend.onrender.com` |
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+Add a redirect/rewrite rule with source `/*`, destination `/index.html`, and action **Rewrite** so direct links to reports and other pages work.
 
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
+On the backend service, include the frontend's exact public origin (for example, `https://your-frontend.onrender.com`, without a trailing slash) in `ALLOWED_ORIGINS`. Preserve any other required origins as comma-separated entries.
 
-## Expanding the ESLint configuration
+Vite embeds `VITE_API_URL` during the build. Rebuild the frontend after changing it. See [Render static sites](https://render.com/docs/static-sites) and [rewrite rules](https://render.com/docs/redirects-rewrites).
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Develop locally
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+Run `npm ci`, then `npm run dev`. The development server runs on port 5173 and proxies `/api` to port 4000. Leave `VITE_API_URL` unset or set it to `/` to use this proxy; a remote URL sends API requests to that backend instead.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+`npm run build` creates `dist/` inside this repository, including compressed assets. `npm run preview` serves that build for inspection; use a reachable API URL for preview because the development proxy only applies to `npm run dev`.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+If the backend is checked out alongside this repository at `../server`, use `npm run build:server` to write the app into `../server/public`. Set `VITE_API_URL=/` before building when the backend will serve both the app and API at the same origin.
 
-```
+## Verify
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+- `npm run build`: type checking and production build.
+- `npm run lint`: lint checks.
+- `npm run test:ux`: live browser checks; requires the sibling backend, its local credentials, and Chrome. The backend must be running with the latest frontend built using `npm run build:server`.

@@ -3,8 +3,8 @@ import babel from '@rolldown/plugin-babel'
 import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
-// In development the API runs on the Node server (port 4000); `npm run build`
-// writes the finished app into server/public, which that server hosts.
+// In development the API runs on the Node server (port 4000).
+// Production builds stay in this repository; build:server targets the local backend.
 export default defineConfig({
   devtools: {
     // Remove this `apply` property to enable devtools for build as well
@@ -21,7 +21,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: '../server/public',
+    outDir: 'dist',
     emptyOutDir: true,
     chunkSizeWarningLimit: 900,
   },

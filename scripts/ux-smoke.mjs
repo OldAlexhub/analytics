@@ -1,0 +1,105 @@
+import { chromium } from 'playwright';
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import { parseEnv } from 'node:util';
+
+const env = parseEnv(await fs.readFile(new URL('../../server/.env', import.meta.url), 'utf8'));
+const base = 'http://localhost:4000';
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+const errors = [];
+const page = await context.newPage();
+page.on('pageerror', (error) => errors.push(error.message));
+try {
+  const login = await context.request.post(`${base}/api/auth/login`, { data: { username: env.USER_NAME, password: env.PASSWORD } });
+  assert.equal(login.status(), 200, 'Local sign-in');
+  const reportsResponse = await context.request.get(`${base}/api/reports`);
+  const { reports } = await reportsResponse.json();
+  assert.ok(reports.some((r) => r.origin === 'generated'), 'Generated report discovery');
+  for (const path of ['/', '/reports', '/reports?kind=generated', '/data', '/health', '/explore', '/saved']) {
+    await page.goto(`${base}${path}`);
+    await page.getByRole('main').waitFor();
+    await page.waitForTimeout(500);
+    assert.ok(await page.locator('h1').innerText());
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    assert.equal(overflow, false, `Desktop horizontal overflow: ${path}`);
+    if (['/', '/reports', '/data', '/health', '/explore'].includes(path)) await page.screenshot({ path: `../artifacts/${path === '/' ? 'home' : path.slice(1)}-desktop.png`, fullPage: true });
+  }
+  await page.goto(`${base}/data`);
+  await page.getByRole('button', { name: /All connected data/ }).click();
+  const allCatalog = await (await context.request.get(`${base}/api/catalog?all=1`)).json();
+  await page.getByRole('heading', { name: `${allCatalog.tables.length} data sources`, exact: true }).waitFor();
+  await page.goto(`${base}/health?status=missing`);
+  await page.getByRole('heading', { name: 'Data health', exact: true }).waitFor();
+  await page.getByRole('button', { name: /Update time unconfirmed/ }).first().waitFor();
+  await page.waitForTimeout(500);
+  const healthRows = page.locator('table.list tbody tr');
+  assert.ok(await healthRows.count() <= 25, 'Health is paginated');
+  for (const row of await healthRows.all()) assert.match(await row.innerText(), /Not checked yet|No load time recorded/);
+  const report = reports.find((r) => r.origin === 'generated' && r.available && /Divisions overview/.test(r.title));
+  assert.ok(report, 'A connected division overview exists');
+  await page.goto(`${base}/reports/${report.id}`);
+  await page.getByRole('heading', { name: report.title, exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Save view', exact: true }).first().click();
+  await page.getByRole('textbox', { name: 'View name' }).fill('UX test saved view');
+  await page.getByRole('dialog', { name: 'Save this view' }).getByRole('button', { name: 'Save view', exact: true }).click();
+  await page.goto(`${base}/saved`);
+  await page.getByRole('link', { name: 'UX test saved view', exact: true }).waitFor();
+  await page.reload();
+  await page.getByRole('link', { name: 'UX test saved view', exact: true }).waitFor();
+  const backupPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Back up views' }).click();
+  const backup = await backupPromise;
+  assert.match(backup.suggestedFilename(), /\.json$/);
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Renamed UX view');
+  await page.getByRole('button', { name: 'Save name', exact: true }).click();
+  await page.getByRole('link', { name: 'Renamed UX view', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.locator('input[type=file]').setInputFiles(await backup.path());
+  await page.getByRole('link', { name: 'UX test saved view', exact: true }).waitFor();
+  await page.getByRole('link', { name: 'UX test saved view', exact: true }).click();
+  await page.getByRole('heading', { name: 'Analytics', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Compare categories', exact: true }).click();
+  await page.locator('canvas').first().waitFor({ timeout: 90000 });
+  for (const format of ['PNG', 'SVG']) {
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: format, exact: true }).click();
+    const download = await downloadPromise;
+    assert.match(download.suggestedFilename(), new RegExp(`\\.${format.toLowerCase()}$`));
+    const bytes = await fs.readFile(await download.path());
+    assert.ok(bytes.length > 200, `${format} is nonempty`);
+    if (format === 'PNG') assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
+    else assert.ok(bytes.toString().includes('<svg'));
+  }
+  await page.getByRole('button', { name: 'Download', exact: true }).click();
+  const csvPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Displayed data (.csv)', exact: true }).click();
+  const csv = await csvPromise;
+  assert.match(csv.suggestedFilename(), /\.csv$/);
+  assert.ok((await fs.readFile(await csv.path(), 'utf8')).includes(','));
+  await page.screenshot({ path: '../artifacts/analytics-desktop.png', fullPage: true });
+  const analysisUrl = page.url();
+  await page.getByRole('button', { name: 'Save view', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Save this view' }).getByRole('button', { name: 'Save view', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await page.getByRole('button', { name: 'Close', exact: true }).evaluate((el) => el === document.activeElement), true, 'Dialog traps keyboard focus');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('dialog', { name: 'Save this view' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Save view', exact: true }).evaluate((el) => el === document.activeElement), true, 'Dialog restores keyboard focus');
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ['/', '/reports', '/data', '/health', '/explore', '/saved', new URL(analysisUrl).pathname + new URL(analysisUrl).search, `/reports/${report.id}`]) {
+    await page.goto(`${base}${path}`);
+    await page.getByRole('main').waitFor();
+    await page.waitForTimeout(400);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    assert.equal(overflow, false, `Mobile horizontal overflow: ${path}`);
+    if (path === '/') await page.screenshot({ path: '../artifacts/home-mobile.png', fullPage: true });
+  }
+  await page.getByRole('button', { name: 'Account and appearance' }).click();
+  await page.getByRole('button', { name: /Dark appearance/ }).click();
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  await page.screenshot({ path: '../artifacts/report-mobile-dark.png', fullPage: true });
+  assert.deepEqual(errors, [], 'No browser runtime errors');
+  console.log(JSON.stringify({ ok: true, reports: reports.length, generated: reports.filter((r) => r.origin === 'generated').length, checks: ['desktop routes', 'mobile routes and charts', 'all connected sources listed', 'unknown health filter and pagination', 'save and reload', 'backup and import', 'rename and remove', 'PNG and SVG image contents', 'CSV export', 'guided chart building', 'keyboard focus trap and restoration', 'mobile dark appearance', 'no runtime errors'] }, null, 2));
+} finally { await browser.close(); }

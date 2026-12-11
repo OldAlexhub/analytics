@@ -29,9 +29,12 @@ If the backend is checked out alongside this repository at `../server`, use `npm
 
 ## Verify
 
+Toll lookup separates **Source-linked** transactions from **Needs review** matches. Only source-linked amounts enter the headline total; missing amounts are identified as a subtotal. Reused unit numbers require a vehicle choice by VIN/plate. Tag-only matches, conflicting source records, and incomplete historical ownership stay in review. Each CSV downloads the selected group and includes its connection reason. Refresh lookup reads the sources again. Deploy the matching backend changes together with this frontend.
+
 Source layer labels use the connected schema and table names. Bronze means raw, Silver means cleaned, and Gold means prepared for reporting. These are inferred preparation stages, not confirmation that a pipeline or quality check ran. SQL views without an explicit layer, conflicting names, and unclassified sources show **Layer unconfirmed**. Reports and joined results show the layer of every source. The backend supplies this metadata; deploy both repositories for complete source evidence.
 
 - `npm run build`: type checking and production build.
 - `npm run lint`: lint checks.
+- `node scripts/toll-lookup-smoke.mjs`: checks the authenticated local toll API, ambiguous vehicle selection, totals/refunds, separate CSV scopes, unavailable coverage, fresh reads, and mobile layout. Uses synthetic vehicle records for browser edge cases and screenshots.
 - `node scripts/data-layer-smoke.mjs`: checks layer visibility, filtering, mixed-source results, source evidence, and mobile layout against the local backend.
 - `npm run test:ux`: live browser checks; requires the sibling backend, its local credentials, and Chrome. The backend must be running with the latest frontend built using `npm run build:server`.

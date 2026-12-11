@@ -24,7 +24,7 @@ export function clockText(time: string | null): string {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')}${Number.isFinite(s) ? `:${String(s).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`
 }
 
-export function daysIn(from: string, to: string, cap = 800): string[] {
+export function daysIn(from: string, to: string, cap = 40000): string[] {
   const out: string[] = []
   for (let d = from; d <= to && out.length < cap; d = addDays(d, 1)) out.push(d)
   return out
@@ -52,6 +52,7 @@ export function startWindow(v: TollVehicle, coverage: Record<string, TollNetwork
 }
 
 export interface NetworkCoverage {
+  limited: boolean
   network: string
   days: string[]
   loaded: Set<string>
@@ -63,13 +64,16 @@ export interface NetworkCoverage {
 
 export function summarize(v: TollVehicle, coverage: Record<string, TollNetworkCoverage>, win: TollWindow) {
   const rows = v.transactions.filter((t) => t.date >= win.from && t.date <= win.to)
-  const total = rows.reduce((sum, r) => sum + (r.amount || 0), 0)
+  const linked = rows.filter((r) => r.match?.status === 'linked')
+  const review = rows.filter((r) => r.match?.status !== 'linked')
+  const missingAmounts = linked.filter((r) => r.amount == null).length
+  const total = linked.reduce((sum, r) => sum + Math.round((r.amount || 0) * 100), 0) / 100
   const days = daysIn(win.from, win.to)
   const networks: NetworkCoverage[] = v.networks.map((network) => {
     const cov = coverage[network]
     const loaded = new Set(cov?.days || [])
     const covered = days.filter((d) => loaded.has(d))
-    return { network, days, loaded, covered: toRanges(covered), coveredCount: covered.length, missing: toRanges(days.filter((d) => !loaded.has(d))), feeds: cov?.feeds || [] }
+    return { network, days, loaded, covered: toRanges(covered), coveredCount: covered.length, missing: toRanges(days.filter((d) => !loaded.has(d))), feeds: cov?.feeds || [], limited: days.at(-1) !== win.to }
   })
   const byDay = new Map<string, { count: number; amount: number }>()
   for (const r of rows) {
@@ -77,12 +81,12 @@ export function summarize(v: TollVehicle, coverage: Record<string, TollNetworkCo
     e.count += 1; e.amount += r.amount || 0
     byDay.set(r.date, e)
   }
-  return { rows, total, networks, byDay, days }
+  return { rows, linked, review, total, missingAmounts, networks, byDay, days }
 }
 
 /** The rows as a CSV file, ready to download. */
 export function tollsCsv(rows: TollRow[]): string {
-  const head = ['Date', 'Time', 'Network', 'Agency', 'Plaza', 'Toll', 'Transaction', 'Transponder or plate', 'Unit', 'Division', 'Source', 'Imported', 'Source table', 'Data layer', 'Layer basis']
+  const head = ['Date', 'Time', 'Network', 'Agency', 'Plaza', 'Toll', 'Transaction', 'Transponder or plate', 'Unit', 'Division', 'Source', 'Imported', 'Source table', 'Data layer', 'Layer basis', 'Connection status', 'Connection reason', 'Source VIN', 'Source fleet record', 'Duplicate observations removed']
   const esc = (value: unknown) => {
     if (value === null || value === undefined) return ''
     let s = String(value)
@@ -93,7 +97,8 @@ export function tollsCsv(rows: TollRow[]): string {
   for (const r of rows) {
     lines.push([r.date, clockText(r.time), r.network, r.agency, r.plaza, r.amount, r.number, r.tag, r.unit, r.division,
       r.source === 'daily' ? 'Daily file (not matched yet)' : 'Statement (matched)', r.loaded ? r.loaded.slice(0, 10) : '',
-      r.sourceTable?.id || '', r.sourceTable?.dataLayer?.stage || 'Layer unconfirmed', r.sourceTable?.dataLayer?.detail || 'Layer information unavailable'].map(esc).join(','))
+      r.sourceTable?.id || '', r.sourceTable?.dataLayer?.stage || 'Layer unconfirmed', r.sourceTable?.dataLayer?.detail || 'Layer information unavailable',
+      r.match?.status === 'linked' ? 'Source-linked' : 'Needs review', r.match?.reason || 'Connection not verified', r.vin || '', r.fleetId || '', r.duplicateCount || 0].map(esc).join(','))
   }
   return `\ufeff${lines.join('\r\n')}`
 }

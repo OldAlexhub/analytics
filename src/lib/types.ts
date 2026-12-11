@@ -294,6 +294,12 @@ export interface AskAnswer {
 // ─── Vehicle toll lookup ───
 
 export interface TollRow {
+  match?: { status: 'linked' | 'review'; reason: string }
+  vin?: string | null
+  fleetId?: string | null
+  plate?: string | null
+  reconciliationConflict?: string
+  duplicateCount?: number
   sourceTable?: SourceInfo
   date: string
   time: string | null
@@ -312,9 +318,15 @@ export interface TollRow {
   loaded: string | null
 }
 
-export interface TollTag { number: string; plate?: string | null; name?: string | null; status?: string | null; network: string | null }
+export interface TollTag { number: string; plate?: string | null; name?: string | null; status?: string | null; network: string | null; basis?: string; periodFrom?: string | null; periodTo?: string | null; loaded?: string | null }
 
 export interface TollVehicle {
+  key?: string
+  identityKind?: 'vehicle' | 'tag' | 'plate'
+  fleetIds?: string[]
+  excluded?: number
+  duplicatesRemoved?: number
+  invalidRows?: number
   unit: string | null
   plate: string | null
   tollPass: string | null
@@ -338,10 +350,14 @@ export interface TollVehicle {
   tollPassConflict?: boolean
 }
 
-export interface TollFeedCoverage { id: string; label: string; table: string; sourceTable?: SourceInfo; kind: 'matched' | 'daily'; from: string | null; to: string | null; days: number; lastLoad: string | null }
+export interface TollFeedCoverage { id: string; label: string; table: string; sourceTable?: SourceInfo; kind: 'matched' | 'daily'; from: string | null; to: string | null; days: number; status?: 'ok' | 'unavailable' | 'limited'; lastLoad: string | null }
 export interface TollNetworkCoverage { network: string; days: string[]; feeds: TollFeedCoverage[] }
 
 export interface TollLookup {
+  needsSelection?: boolean
+  selectedKey?: string
+  candidates?: TollCandidate[]
+  issues?: string[]
   query: string
   tokens: string[]
   window: { from: string | null; to: string | null; label: string } | null
@@ -349,4 +365,16 @@ export interface TollLookup {
   onlyIdentifier: boolean
   vehicles: TollVehicle[]
   coverage: Record<string, TollNetworkCoverage>
+}
+
+export interface TollCandidate {
+  key: string
+  identityKind: 'vehicle' | 'tag' | 'plate'
+  unit: string | null
+  plate: string | null
+  vin: string | null
+  division: string | null
+  archived: boolean
+  identifier: string | null
+  matchedBy: string | null
 }

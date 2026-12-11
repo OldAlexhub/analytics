@@ -9,6 +9,7 @@ import { DOMAIN_ICON } from '../lib/labels'
 import { ResultView, TileMenu } from '../components/Tile'
 import { Empty, ErrorNote, LayerBadge, Skeleton, Spinner } from '../components/ui'
 import { VehicleTolls } from '../components/VehicleTolls'
+import { TollCandidates, TollIssues } from '../components/TollCandidates'
 
 export default function SearchPage() {
   const [params] = useSearchParams()
@@ -56,14 +57,17 @@ function Results({ q }: { q: string }) {
   const tolls = useApi<TollLookup>(vehicleish ? `/tolls/lookup?q=${encodeURIComponent(q)}` : null, { maxAgeMs: 5 * 60_000 })
   const vehicles = tolls.data?.vehicles || []
   // About a vehicle's tolls (or just its number): the vehicle card is the answer.
-  const vehicleAnswer = vehicles.length > 0 && Boolean(tolls.data?.mentionsTolls || tolls.data?.onlyIdentifier)
+  const vehicleAnswer = (vehicles.length > 0 || tolls.data?.needsSelection) && Boolean(tolls.data?.mentionsTolls || tolls.data?.onlyIdentifier)
   const waiting = vehicleish && tolls.loading
   // Searching every table for the whole sentence adds nothing once a vehicle answered it.
   const runValues = valuesOn || (Boolean(looksLikeValue) && !waiting && !vehicleAnswer)
 
   return (
     <div className="stack" style={{ gap: 28 }}>
-      {vehicles.map((v) => <VehicleTolls key={`${q}|${v.unit}|${v.plate}`} vehicle={v} coverage={tolls.data!.coverage} asked={tolls.data!.window} />)}
+      <TollIssues issues={tolls.data?.issues} />
+      {tolls.data?.needsSelection ? <TollCandidates query={q} candidates={tolls.data.candidates || []} /> : null}
+      {tolls.error ? <ErrorNote message={tolls.error} onRetry={tolls.reload} /> : null}
+      {vehicles.map((v) => <VehicleTolls key={`${q}|${v.key || v.vin || v.unit}`} vehicle={v} coverage={tolls.data!.coverage} asked={tolls.data!.window} />)}
       {waiting ? <AnswerCard loading error={undefined} onRetry={answer.reload} />
         : vehicleAnswer ? null : <AnswerCard answer={answer.data} loading={answer.loading} error={answer.error} onRetry={answer.reload} />}
 
